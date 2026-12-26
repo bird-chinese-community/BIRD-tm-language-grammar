@@ -27,6 +27,7 @@ const macroNames = new Set([
 const attributePrefixes = [
   "babel_",
   "bgp_",
+  "evpn_",
   "iface_",
   "krt_",
   "mpls_",
@@ -59,8 +60,7 @@ const unprefixedAttributeNames = new Set([
 
 const internalAttributeClassNames = new Set(["krt_", "krt_features", "krt_lock"]);
 
-const normalizeSourcePath = (value) =>
-  isAbsolute(value) ? value : resolve(REPO_ROOT, value);
+const normalizeSourcePath = (value) => (isAbsolute(value) ? value : resolve(REPO_ROOT, value));
 
 const validateSourceDirectory = (sourceRoot) => {
   try {
@@ -83,13 +83,13 @@ const validateSourceDirectory = (sourceRoot) => {
 const listFiles = (root) => {
   const files = [];
 
-  for (const entry of readdirSync(root)) {
-    const path = join(root, entry);
-    const stat = statSync(path);
-
-    if (stat.isDirectory()) {
-      if (entry !== ".git") files.push(...listFiles(path));
-    } else if (/\.(?:Y|c|h)$/.test(entry)) {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) {
+      if (![".git", "obj", "node_modules", "build", "dist", "target"].includes(entry.name)) {
+        files.push(...listFiles(path));
+      }
+    } else if (entry.isFile() && /\.(?:Y|c|h)$/.test(entry.name)) {
       files.push(path);
     }
   }
@@ -214,6 +214,11 @@ const extractSourceGrammar = (root) => {
     if (/\.[ch]$/.test(path)) extractAttributeNames(source, attributeNames);
     if (!path.endsWith(".Y")) continue;
 
+    // BIRD 2 declares named dynamic attributes in the grammar itself.
+    for (const match of source.matchAll(/^\s*dynamic_attr\s*:\s*([A-Z][A-Z0-9_]*)\b/gm)) {
+      attributeNames.add(match[1].toLowerCase());
+    }
+
     for (const { name, args } of extractMacroCalls(source)) {
       if (name === "CF_KEYWORDS" || name === "CF_KEYWORDS_EXCLUSIVE") {
         for (const arg of args) {
@@ -235,10 +240,7 @@ const extractSourceGrammar = (root) => {
         continue;
       }
 
-      const phrase = args[0]
-        ?.trim()
-        .toLowerCase()
-        .replace(/\s+/g, " ");
+      const phrase = args[0]?.trim().toLowerCase().replace(/\s+/g, " ");
       if (phrase && /^[a-z0-9_]+(?: [a-z0-9_]+)*$/.test(phrase)) {
         cliPhrases.add(phrase);
       }
@@ -252,6 +254,10 @@ const grammar = JSON.parse(readFileSync(GRAMMAR_PATH, "utf8"));
 const grammarPatterns = collectGrammarPatterns(grammar.repository);
 const compiledPatterns = compilePatterns(grammarPatterns);
 const semanticPatterns = compiledPatterns.filter(isSemanticPattern);
+const attributePatterns = semanticPatterns.filter(
+  ({ name }) =>
+    name === "support.variable.route-attribute.bird" || name === "support.variable.runtime.bird",
+);
 const literalWords = collectLiteralWords(grammarPatterns);
 
 const mentionsKeyword = (keyword) =>
@@ -271,18 +277,22 @@ if (sourceErrors.length > 0) {
 }
 
 let hasMissingCoverage = false;
+const compareNames = new Intl.Collator("en").compare;
 
 for (const sourceRoot of sourceRoots) {
-  const { keywords, enumConstants, cliPhrases, attributeNames } =
-    extractSourceGrammar(sourceRoot);
-  const missingKeywords = [...keywords].filter((value) => !mentionsKeyword(value)).sort();
-  const missingEnums = [...enumConstants].filter((value) => !literalWords.has(value)).sort();
+  const { keywords, enumConstants, cliPhrases, attributeNames } = extractSourceGrammar(sourceRoot);
+  const missingKeywords = [...keywords]
+    .filter((value) => !mentionsKeyword(value))
+    .sort(compareNames);
+  const missingEnums = [...enumConstants]
+    .filter((value) => !literalWords.has(value))
+    .sort(compareNames);
   const missingCliPhrases = [...cliPhrases]
     .filter((value) => !matchesFullPhrase(semanticPatterns, value))
-    .sort();
+    .sort(compareNames);
   const missingAttributeNames = [...attributeNames]
-    .filter((value) => !literalWords.has(value))
-    .sort();
+    .filter((value) => !matchesFullPhrase(attributePatterns, value))
+    .sort(compareNames);
 
   hasMissingCoverage ||=
     missingKeywords.length > 0 ||
@@ -294,9 +304,7 @@ for (const sourceRoot of sourceRoots) {
   console.log(
     `  source: ${keywords.size} keywords, ${enumConstants.size} enum constants, ${cliPhrases.size} CLI phrases, ${attributeNames.size} filter attributes`,
   );
-  console.log(
-    `  grammar regexes compiled: ${compiledPatterns.length}/${grammarPatterns.length}`,
-  );
+  console.log(`  grammar regexes compiled: ${compiledPatterns.length}/${grammarPatterns.length}`);
   console.log("  missing keywords:");
   console.log(formatList(missingKeywords));
   console.log("  missing enum constants:");
