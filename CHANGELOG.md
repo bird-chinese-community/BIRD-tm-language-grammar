@@ -18,6 +18,49 @@ snapshots are documented in this file.
 
 <!-- changeset-release-marker -->
 
+## [1.0.15-20261227] - 2026-12-27
+
+### ✨ Added / 新增
+
+- ✨ **支持 BIRD 2.20 和 3.4 的新增语法** / **Highlight BIRD 2.20 and 3.4 syntax**
+
+  高亮 Direct 的 host 和 prefix 开关、BGP 通道的 ignore otc、evpn_esi 路由属性和 show radv interfaces 命令。
+
+  Highlight Direct host and prefix switches, BGP ignore otc, the evpn_esi route attribute and show radv interfaces.
+
+### 🔧 Changed / 变更
+
+- 🧾 **引入可审计的变更片段** / **Adopt auditable change fragments**
+
+  新增零依赖的变更片段工作流，可在 PR 中记录语义版本级别和双语发布说明，
+  发布时按分类汇总到 CHANGELOG，并让 TextMate/Vim Release 直接复用同一份说明。
+
+  Added a dependency-free change-fragment workflow that records semantic version
+  bumps and bilingual notes in pull requests, groups them into the changelog, and
+  feeds the same notes into TextMate/Vim Releases.
+
+### 🐛 Fixed / 修复
+
+- 🧰 **安装器与审计错误处理加固** / **Installer and audit error hardening**
+
+  Neovim 安装器改用正确的 `plugin/bird2.lua` 并清理旧入口。grammar 审计现在会对
+  无效正则和错误的上游源码路径快速失败，并给出可定位的诊断信息。
+
+  The Neovim installer now uses the correct `plugin/bird2.lua` path and removes
+  the legacy entry point. Grammar audits now fail fast on invalid regular
+  expressions and invalid upstream source paths with actionable diagnostics.
+
+### 📖 Documentation / 文档
+
+- 🐦 **同步 BIRD.vim 与 BIRD.nvim 新名称** / **Adopt the BIRD.vim and BIRD.nvim names**
+
+  文档、子模块链接和内置插件快照已切换到更名后的 BIRD.vim 与 BIRD.nvim 仓库，
+  同时保留内部 `bird2` filetype 与运行时路径以维持兼容。
+
+  Documentation, submodule links, and bundled plugin snapshots now use the
+  renamed BIRD.vim and BIRD.nvim repositories while retaining the internal
+  `bird2` filetype and runtime paths for compatibility.
+
 ## [1.0.13-20260717] - 2026-07-17
 
 [TextMate Grammar 1.0.13-20260717](https://github.com/bird-chinese-community/BIRD-tm-language-grammar/releases/tag/tm-v1.0.13-20260717)
@@ -286,6 +329,7 @@ were published on 2026-07-17. The implementation was merged in
   assets with BIRD configuration highlighting, editor installation guidance,
   and the first release badges.
 
+[1.0.15-20261227]: https://github.com/bird-chinese-community/BIRD-tm-language-grammar/releases/tag/tm-v1.0.15-20261227
 [1.0.13-20260717]: https://github.com/bird-chinese-community/BIRD-tm-language-grammar/releases/tag/tm-v1.0.13-20260717
 [tm-v1.0.11-20260611]: https://github.com/bird-chinese-community/BIRD-tm-language-grammar/releases/tag/tm-v1.0.11-20260611
 [vim-v1.0.11-20260611]: https://github.com/bird-chinese-community/BIRD-tm-language-grammar/releases/tag/vim-v1.0.11-20260611
