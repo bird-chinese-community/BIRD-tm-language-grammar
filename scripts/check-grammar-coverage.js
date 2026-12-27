@@ -31,6 +31,10 @@ const radvPhraseRegex = new RegExp(phrasePattern.match, "gi");
 
 const checks = [
   {
+    label: "BIRD 2.20 / 3.4 channel options and CLI",
+    tokens: ["host", "prefix", "ignore otc", "show radv interfaces", "evpn_esi"],
+  },
+  {
     label: "BIRD 2.19 protocol keywords",
     tokens: ["bridge", "evpn"],
   },
@@ -447,11 +451,7 @@ const checks = [
   },
   {
     label: "BIRD 2.19 / 3.3 aggregator phrases",
-    tokens: [
-      "peer table",
-      "aggregate on",
-      "merge by",
-    ],
+    tokens: ["peer table", "aggregate on", "merge by"],
   },
   {
     label: "BIRD 2.19 OSPF, Babel, and RPKI phrases",
@@ -765,9 +765,7 @@ const phraseChecks = [
 ];
 
 for (const check of phraseChecks) {
-  const matches = [...check.input.matchAll(radvPhraseRegex)].map((match) =>
-    match[0].toLowerCase(),
-  );
+  const matches = [...check.input.matchAll(radvPhraseRegex)].map((match) => match[0].toLowerCase());
 
   for (const expected of check.expected) {
     if (!matches.includes(expected)) {
@@ -804,6 +802,34 @@ const matchesEntireInput = (regex, input) => {
 };
 
 const declarationPattern = patternByName("meta.variable-declaration.bird");
+const directSwitch = patternByName("keyword.other.direct.bird");
+const includeOrder = grammar.patterns.map(({ include }) => include);
+if (
+  includeOrder.indexOf("#direct-switches") < 0 ||
+  includeOrder.indexOf("#direct-switches") >= includeOrder.indexOf("#variable-declarations")
+) {
+  missing.push("Direct switches must precede variable declarations");
+}
+if (!directSwitch) {
+  missing.push("Direct protocol switch pattern");
+} else {
+  const regex = new RegExp(directSwitch.source);
+  for (const input of ["host;", "host off;", "prefix on;", "prefix\tfalse ;"]) {
+    if (!regex.test(input)) missing.push("Direct switch: " + input);
+  }
+  for (const input of ["prefix set peers;", "prefix net4;", "prefix ::/0;", "hostname;"]) {
+    if (regex.test(input)) missing.push("Unexpected direct switch: " + input);
+  }
+}
+for (const [scope, input] of [
+  ["keyword.other.bgp.phrase.bird", "ignore\totc"],
+  ["keyword.other.cli-show.phrase.bird", "show radv  interfaces"],
+  ["support.variable.route-attribute.bird", "evpn_esi"],
+]) {
+  const patterns = semanticPatterns.filter(({ name }) => name === scope);
+  if (!matchesFullPhrase(patterns, input)) missing.push(scope + ": " + input);
+}
+
 if (!declarationPattern) {
   missing.push("Variable declarations: pattern missing");
 } else {
@@ -836,13 +862,7 @@ if (!escapePattern) {
 }
 
 const prefixPattern = patternByName("constant.numeric.prefix.bird");
-const prefixChecks = [
-  "10.0.0.0/8",
-  "10.0.0.0/8+",
-  "10.0.0.0/8{16,24}",
-  "2001:db8::/32",
-  "::/0",
-];
+const prefixChecks = ["10.0.0.0/8", "10.0.0.0/8+", "10.0.0.0/8{16,24}", "2001:db8::/32", "::/0"];
 
 if (!prefixPattern) {
   missing.push("Network prefixes: pattern missing");
